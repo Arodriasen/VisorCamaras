@@ -42,8 +42,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public static string CarpetaCapturas =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "VisorCamaras");
 
-    public MainViewModel(GestorCamaras gestor, Reproductor reproductor, IDialogos dialogos, IMotorCamara motor, IPrivacidadCamara privacidad, IDescriptorCamara? descriptor = null)
+    public MainViewModel(GestorCamaras gestor, Reproductor reproductor, IDialogos dialogos, IMotorCamara motor, IPrivacidadCamara privacidad,
+        IDescriptorCamara? descriptor = null, Func<Reproductor>? crearReproductor = null)
     {
+        _crearReproductor = crearReproductor;
         _gestor = gestor;
         _dialogos = dialogos;
         _motor = motor;
@@ -60,11 +62,173 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _siempreEncima = a.SiempreEncima;
         _panelVisible = a.PanelVisible;
         _mandoVisible = a.MandoVisible;
+        _mosaico = a.Mosaico;
         Reproductor.Silencio = a.Silencio;
+        Camaras.CollectionChanged += (_, _) =>
+        {
+            OnPropertyChanged(nameof(PuedeMosaico));
+            OnPropertyChanged(nameof(EnMosaico));
+            AplicarVista();
+        };
     }
 
-    /// <summary>Empieza a ver la última cámara que se miró.</summary>
-    public void Arrancar() => Seleccionada = _gestor.Inicial();
+    /// <summary>Empieza a ver la última cámara que se miró (o el mosaico, si se dejó así).</summary>
+    public void Arrancar()
+    {
+        _refrescando = true;
+        try
+        {
+            Seleccionada = _gestor.Inicial();
+        }
+        finally
+        {
+            _refrescando = false;
+        }
+        AplicarVista();
+    }
+
+    // ——— Mosaico ———
+
+    private readonly Func<Reproductor>? _crearReproductor;
+    /// <summary>Lo que se está enseñando de verdad ahora (el mosaico o una cámara).</summary>
+    private bool _mosaicoAplicado;
+
+    /// <summary>Las casillas del mosaico, en el orden de la lista.</summary>
+    public ObservableCollection<TeselaMosaico> Teselas { get; } = [];
+
+    /// <summary>Lo que ha elegido el usuario (se guarda). Solo se ve con dos o más cámaras: <see cref="EnMosaico"/>.</summary>
+    [ObservableProperty]
+    private bool _mosaico;
+
+    partial void OnMosaicoChanged(bool value)
+    {
+        _gestor.CambiarAjustes(a => a with { Mosaico = value });
+        OnPropertyChanged(nameof(EnMosaico));
+        AplicarVista();
+    }
+
+    public bool PuedeMosaico => _crearReproductor is not null && Camaras.Count >= 2;
+    public bool EnMosaico => Mosaico && PuedeMosaico;
+    /// <summary>Los botones de la cámara (ojo, calidad, sonido, foto, flechas): solo viendo una.</summary>
+    public bool VerUna => HayCamara && !EnMosaico;
+    /// <summary>Lo que pone en la barra de arriba.</summary>
+    public string? NombreBarra => EnMosaico ? $"Todas las cámaras ({Camaras.Count})" : Seleccionada?.Nombre;
+    /// <summary>Casillas por fila: 2 cámaras → 2, 3-4 → 2, 5-9 → 3…</summary>
+    public int ColumnasMosaico => Math.Max(1, (int)Math.Ceiling(Math.Sqrt(Teselas.Count)));
+
+    /// <summary>Pasa al mosaico o a ver una cámara según lo elegido y las cámaras que hay.</summary>
+    private void AplicarVista()
+    {
+        OnPropertyChanged(nameof(Titulo));
+        OnPropertyChanged(nameof(VerUna));
+        OnPropertyChanged(nameof(NombreBarra));
+        OnPropertyChanged(nameof(EstadoCorto));
+        if (EnMosaico)
+        {
+            if (!_mosaicoAplicado)
+            {
+                _mosaicoAplicado = true;
+                Reproductor.Parar();
+                Privada = null;
+            }
+            SincronizarMosaico();
+            return;
+        }
+
+        var estaba = _mosaicoAplicado;
+        _mosaicoAplicado = false;
+        QuitarTeselas();
+        if (Seleccionada is { } s && Camaras.Contains(s) && (estaba || Reproductor.Camara is null)) VerSeleccionada(s);
+    }
+
+    /// <summary>Deja una casilla por cámara, en su orden, sin reconectar las que no han cambiado.</summary>
+    private void SincronizarMosaico()
+    {
+        foreach (var t in Teselas.Where(t => !Camaras.Contains(t.Camara)).ToList())
+        {
+            Teselas.Remove(t);
+            t.Dispose();
+        }
+        for (var i = 0; i < Camaras.Count; i++)
+        {
+            var c = Camaras[i];
+            var j = Teselas.ToList().FindIndex(t => t.Camara == c);
+            if (j < 0)
+            {
+                var nueva = new TeselaMosaico(c, _crearReproductor!(), AbrirTesela, (t, _) => RefrescarEnLista(t.Camara));
+                // Empieza a verse cuando su casilla está en pantalla (MainWindow.AlCargarTesela).
+                Teselas.Insert(i, nueva);
+                LeerPrivacidad(nueva);
+            }
+            else
+            {
+                if (j != i) Teselas.Move(j, i);
+                if (Teselas[i].HaCambiado) Teselas[i].Ver();
+            }
+        }
+        OnPropertyChanged(nameof(ColumnasMosaico));
+        OnPropertyChanged(nameof(NombreBarra));
+    }
+
+    private void QuitarTeselas()
+    {
+        if (Teselas.Count == 0) return;
+        var viejas = Teselas.ToList();
+        Teselas.Clear();
+        foreach (var t in viejas) t.Dispose();
+        OnPropertyChanged(nameof(ColumnasMosaico));
+    }
+
+    /// <summary>Al pulsar una casilla se ve esa cámara en grande.</summary>
+    private void AbrirTesela(TeselaMosaico t)
+    {
+        _refrescando = true;
+        try
+        {
+            Seleccionada = t.Camara;
+        }
+        finally
+        {
+            _refrescando = false;
+        }
+        Mosaico = false;
+    }
+
+    private async void LeerPrivacidad(TeselaMosaico t)
+    {
+        if (_gestor.Ajustes.ContrasenaTapo is not { } contrasena) return;
+        try
+        {
+            t.Privada = await _privacidad.EstaPrivadaAsync(t.Camara, contrasena);
+        }
+        catch (Exception e) when (e is not ErrorPrivacidad)
+        {
+            RegistrarError(e);
+        }
+        catch (ErrorPrivacidad)
+        {
+            // Sin saberlo, la casilla enseña lo que llegue por el vídeo.
+        }
+    }
+
+    /// <summary>Elige una cámara; en el mosaico, sin salir de él.</summary>
+    private void Elegir(Camara? c)
+    {
+        if (!EnMosaico)
+        {
+            Seleccionada = c;
+            return;
+        }
+        _refrescando = true;
+        try
+        {
+            Seleccionada = c;
+        }
+        finally
+        {
+            _refrescando = false;
+        }
+    }
 
     // ——— Estado del vídeo ———
 
@@ -92,7 +256,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public bool EnDirectoVisible => EnDirecto && Privada != true;
 
     /// <summary>Cómo está la cámara elegida, en dos palabras (barra de arriba y lista).</summary>
-    public string? EstadoCorto => Seleccionada is null ? null
+    public string? EstadoCorto => Seleccionada is null || EnMosaico ? null
         : Privada == true ? "Modo privacidad"
         : Estado switch
         {
@@ -107,19 +271,33 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// <summary>Hay algo que contar encima del vídeo (conectando, sin conexión…).</summary>
     public bool HayMensaje => !EnDirecto && Mensaje.Length > 0 && Privada != true;
     public bool SinCamaras => Camaras.Count == 0;
-    public string Titulo => Seleccionada is null ? "Visor de cámaras" : $"{Seleccionada.Nombre} · Visor de cámaras";
+    public string Titulo => EnMosaico ? "Todas las cámaras · Visor de cámaras"
+        : Seleccionada is null ? "Visor de cámaras" : $"{Seleccionada.Nombre} · Visor de cámaras";
 
     partial void OnSeleccionadaChanged(Camara? value)
     {
+        OnPropertyChanged(nameof(VerUna));
+        OnPropertyChanged(nameof(NombreBarra));
         if (_refrescando) return;
+        if (EnMosaico)
+        {
+            // Elegir una cámara en la lista sale del mosaico para verla en grande.
+            if (value is not null) Mosaico = false;
+            return;
+        }
         if (value is null)
         {
             Reproductor.Parar();
             return;
         }
-        _gestor.CambiarAjustes(a => a with { UltimaCamara = value.Id });
-        Reproductor.Ver(value, value.Calidad);
-        LeerPrivacidad(value);
+        VerSeleccionada(value);
+    }
+
+    private void VerSeleccionada(Camara c)
+    {
+        _gestor.CambiarAjustes(a => a with { UltimaCamara = c.Id });
+        Reproductor.Ver(c, c.Calidad);
+        LeerPrivacidad(c);
     }
 
     private void AlCambiarVideo()
@@ -281,7 +459,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>Pone o quita el modo privacidad (pide antes la contraseña de la cuenta si no la tiene).</summary>
     /// <summary>Pone o cambia la contraseña de la cuenta TP-Link; se comprueba con la cámara antes de guardarla.</summary>
     [RelayCommand(CanExecute = nameof(PuedeAlternarPrivacidad))]
     private async Task CambiarContrasenaTapo()
@@ -312,6 +489,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>Pone o quita el modo privacidad (pide antes la contraseña de la cuenta si no la tiene).</summary>
     [RelayCommand(CanExecute = nameof(PuedeAlternarPrivacidad))]
     private async Task AlternarPrivacidad()
     {
@@ -403,7 +581,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         var c = _gestor.Anadir(datos.Nombre, datos.Host, datos.Puerto, datos.Usuario, datos.Contrasena, datos.Calidad);
         Camaras.Add(c);
         OnPropertyChanged(nameof(SinCamaras));
-        Seleccionada = c;
+        Elegir(c);
     }
 
     [RelayCommand(CanExecute = nameof(HayCamara))]
@@ -420,12 +598,14 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         {
             OnPropertyChanged(nameof(Titulo));
             OnPropertyChanged(nameof(CalidadAlta));
-            Reproductor.Ver(c, c.Calidad);
+            OnPropertyChanged(nameof(NombreBarra));
+            // En el mosaico, la casilla se reconecta sola al ver los datos nuevos.
+            if (!EnMosaico) Reproductor.Ver(c, c.Calidad);
         }
         else
         {
             // La lista pierde la selección al cambiar el elemento: al volver a elegirla, se reconecta.
-            Seleccionada = c;
+            Elegir(c);
         }
     }
 
@@ -438,7 +618,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _gestor.Quitar(c.Id);
         Camaras.Remove(c);
         OnPropertyChanged(nameof(SinCamaras));
-        Seleccionada = Camaras.Count == 0 ? null : Camaras[Math.Min(i, Camaras.Count - 1)];
+        Elegir(Camaras.Count == 0 ? null : Camaras[Math.Min(i, Camaras.Count - 1)]);
     }
 
     [RelayCommand(CanExecute = nameof(HayCamara))]
@@ -484,7 +664,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _ocultarAviso.Reiniciar(duracion ?? TimeSpan.FromSeconds(4));
     }
 
-    public void Dispose() => Reproductor.Dispose();
+    public void Dispose()
+    {
+        // Primero las casillas: usan el motor de VLC de la vista grande.
+        QuitarTeselas();
+        Reproductor.Dispose();
+    }
 }
 
 /// <summary>Un temporizador de un solo disparo en el hilo de la ventana.</summary>

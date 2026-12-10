@@ -76,6 +76,21 @@ public partial class MainWindow : Window, IDialogos
         PonerPanel();
     }
 
+    /// <summary>
+    /// Una casilla del mosaico ya está en pantalla: se le da su reproductor y empieza el vídeo. Se hace después de
+    /// que el VideoView tenga su ventana nativa; si VLC empieza antes, recibe el vídeo pero no lo pinta.
+    /// </summary>
+    private void AlCargarTesela(object sender, RoutedEventArgs e)
+    {
+        if (sender is not LibVLCSharp.WPF.VideoView vista || vista.DataContext is not TeselaMosaico tesela) return;
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, () =>
+        {
+            if (!vista.IsLoaded || vista.DataContext != tesela) return;
+            vista.MediaPlayer = tesela.Reproductor.Player;
+            tesela.Ver();
+        });
+    }
+
     private void AlPulsarVideo(object sender, MouseButtonEventArgs e)
     {
         if (e.ClickCount == 2) PantallaCompleta(!_pantallaCompleta);

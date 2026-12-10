@@ -50,8 +50,12 @@ Conviene **reservar la IP de la cámara en el router**, aunque si cambia la app 
 - **Foto** de lo que se ve → `Imágenes\VisorCamaras`.
 - **Sonido** del micrófono de la cámara (empieza silenciado).
 - **Siempre encima** y **pantalla completa** (botón, F11 o doble clic; Esc para salir).
-- **Barra del vídeo**: grupos separados (cámara: ojo + HD/SD · sonido y fotos · flechas) y la ventana (fijar,
-  pantalla completa); sin cámara solo quedan los de la ventana. El ámbar es solo para el modo privacidad; los
+- **Mosaico** (con dos o más cámaras): el botón ▦ de la barra enseña todas a la vez, en una cuadrícula que se reparte
+  sola (2 → dos en fila, 3-4 → 2×2, 5-9 → 3×3…). Cada casilla va en calidad SD y sin sonido, para no cargar la wifi,
+  con su nombre, su punto de estado y el aviso de modo privacidad si lo tiene. Pulsa una para verla en grande; elegir
+  una cámara en la lista también sale del mosaico. Se recuerda si lo dejaste puesto.
+- **Barra del vídeo**: grupos separados (cámara: ojo + HD/SD · sonido y fotos · flechas) y la vista (mosaico, fijar,
+  pantalla completa); en el mosaico y sin cámara solo quedan los de la vista. El ámbar es solo para el modo privacidad; los
   interruptores activados llevan un círculo claro. Junto al nombre, un punto de estado (rojo en directo, ámbar
   privacidad, gris conectando o sin conexión), que también sale en la cámara elegida de la lista.
 - **Buscar cámaras** al añadir: WS-Discovery de ONVIF (las Tapo contestan con su modelo) y, por si alguna no contesta,
@@ -166,7 +170,7 @@ Capas DDD:
 - **`tests`**: xUnit.
 
 ```powershell
-dotnet test    # 56 tests, incluido el de iconos de MaterialDesign
+dotnet test    # 57 tests, incluido el de iconos de MaterialDesign
 ```
 
 Del motor de VLC solo se copia la versión de 64 bits y sin las partes que una cámara no usa (≈ 100 MB en total).
@@ -174,6 +178,7 @@ Lo que va encima del vídeo tiene que estar dentro del `VideoView` (el vídeo es
 
 ## Versiones
 
+- **1.4**: mosaico para ver todas las cámaras a la vez.
 - **1.3**: preparada para todas las Tapo enchufadas: buscar cámaras en la red, modelo y si gira (sin flechas en las
   fijas), y modo privacidad con los tres accesos de Tapo.
 - **1.2**: modo privacidad (acceso nuevo, SPAKE2+) y repaso visual de la barra y la lista.

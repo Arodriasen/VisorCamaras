@@ -48,6 +48,7 @@ public sealed class AlmacenJson(string archivo) : IAlmacenConfiguracion
             PanelVisible = a.PanelVisible,
             MandoVisible = a.MandoVisible,
             ContrasenaTapo = DescifrarOpcional(a.ContrasenaTapo),
+            Mosaico = a.Mosaico,
         });
     }
 
@@ -78,6 +79,7 @@ public sealed class AlmacenJson(string archivo) : IAlmacenConfiguracion
                 PanelVisible = configuracion.Ajustes.PanelVisible,
                 MandoVisible = configuracion.Ajustes.MandoVisible,
                 ContrasenaTapo = configuracion.Ajustes.ContrasenaTapo is { } t ? Cifrar(t) : null,
+                Mosaico = configuracion.Ajustes.Mosaico,
             },
         };
         Directory.CreateDirectory(Path.GetDirectoryName(archivo)!);
@@ -135,6 +137,7 @@ public sealed class AlmacenJson(string archivo) : IAlmacenConfiguracion
         public bool Silencio { get; set; } = true;
         public bool PanelVisible { get; set; } = true;
         public bool MandoVisible { get; set; } = true;
+        public bool Mosaico { get; set; }
         /// <summary>Contraseña de la cuenta TP-Link, cifrada con DPAPI.</summary>
         public string? ContrasenaTapo { get; set; }
     }

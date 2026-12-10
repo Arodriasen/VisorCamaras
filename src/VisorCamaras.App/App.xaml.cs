@@ -56,6 +56,7 @@ public partial class App : System.Windows.Application
         var localizador = new LocalizadorCamaras(gestor, explorador);
         _motor = new MotorOnvif();
         MainViewModel.RegistrarError = RegistroErrores.Escribir;
+        var reproductor = new Reproductor(red, localizador);
         var ventana = new MainWindow(red)
         {
             Buscador = new BuscadorCamaras(explorador),
@@ -69,7 +70,8 @@ public partial class App : System.Windows.Application
             Directory.CreateDirectory(Path.GetDirectoryName(registroTapo)!);
             File.AppendAllText(registroTapo, $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {texto}\n");
         };
-        _main = new MainViewModel(gestor, new Reproductor(red, localizador), ventana, _motor, _tapo, _motor);
+        // Las casillas del mosaico comparten el motor de VLC de la vista grande.
+        _main = new MainViewModel(gestor, reproductor, ventana, _motor, _tapo, _motor, () => new Reproductor(red, localizador, reproductor.Vlc));
         ventana.DataContext = _main;
         MainWindow = ventana;
         ventana.Show();

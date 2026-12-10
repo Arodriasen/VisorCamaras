@@ -8,7 +8,7 @@
     <UseWPF>true</UseWPF>
     <AssemblyName>VisorCamaras</AssemblyName>
     <RootNamespace>VisorCamaras.App</RootNamespace>
-    <Version>1.3.0</Version>
+    <Version>1.4.0</Version>
     <ApplicationIcon>Assets/app.ico</ApplicationIcon>
     <!-- Solo el motor de VLC para PC de 64 bits: los de 32 bits y ARM no hacen falta y ocupan ~80-90 MB cada uno. -->
     <VlcWindowsX86Enabled>false</VlcWindowsX86Enabled>

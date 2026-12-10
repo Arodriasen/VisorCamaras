@@ -110,4 +110,17 @@ public sealed class GestorYAlmacenTests : IDisposable
         Assert.True(f.Guardar());
         Assert.Equal(new CamaraFormulario("Cámara", "192.168.1.45", 554, "u", "p", Calidad.Baja), f.Resultado);
     }
+
+    [Fact]
+    public void Recuerda_si_se_dejo_en_mosaico()
+    {
+        var gestor = new GestorCamaras(new AlmacenJson(Archivo));
+        gestor.Cargar();
+        Assert.False(gestor.Ajustes.Mosaico);
+        gestor.CambiarAjustes(a => a with { Mosaico = true });
+
+        var otro = new GestorCamaras(new AlmacenJson(Archivo));
+        otro.Cargar();
+        Assert.True(otro.Ajustes.Mosaico);
+    }
 }

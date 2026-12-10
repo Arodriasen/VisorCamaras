@@ -13,6 +13,8 @@ public sealed record Ajustes
     public bool MandoVisible { get; init; } = true;
     /// <summary>Contraseña de la cuenta TP-Link (para el modo privacidad). Se guarda cifrada.</summary>
     public string? ContrasenaTapo { get; init; }
+    /// <summary>Ver todas las cámaras a la vez (con dos o más).</summary>
+    public bool Mosaico { get; init; }
 }
 
 /// <summary>Todo lo que se guarda: las cámaras y los ajustes.</summary>

@@ -27,6 +27,9 @@ public sealed class Reproductor : IDisposable
     private static readonly TimeSpan Congelado = TimeSpan.FromSeconds(12);
 
     private readonly LibVLC _vlc;
+    private readonly bool _vlcPropio;
+    /// <summary>El motor de VLC, para compartirlo con otros reproductores.</summary>
+    public LibVLC Vlc => _vlc;
     private readonly IComprobadorRed _red;
     private readonly Dispatcher _hilo;
     private readonly DispatcherTimer _reintento;
@@ -51,12 +54,14 @@ public sealed class Reproductor : IDisposable
     /// <summary>La cámara tenía otra IP y se ha encontrado (ya guardada): la IP nueva.</summary>
     public event EventHandler<string>? IpCambiada;
 
-    public Reproductor(IComprobadorRed red, LocalizadorCamaras? localizador = null)
+    /// <param name="vlc">Motor de VLC compartido (el mosaico usa el de la vista grande); null = uno propio.</param>
+    public Reproductor(IComprobadorRed red, LocalizadorCamaras? localizador = null, LibVLC? vlc = null)
     {
         _red = red;
         _localizador = localizador;
         _hilo = Dispatcher.CurrentDispatcher;
-        _vlc = new LibVLC("--no-video-title-show", "--no-osd", "--no-snapshot-preview");
+        _vlcPropio = vlc is null;
+        _vlc = vlc ?? new LibVLC("--no-video-title-show", "--no-osd", "--no-snapshot-preview");
         Player = new MediaPlayer(_vlc) { EnableHardwareDecoding = true, EnableMouseInput = false, EnableKeyInput = false };
         Player.Playing += (_, _) => _hilo.BeginInvoke(AlEmpezar);
         Player.EncounteredError += (_, _) => _hilo.BeginInvoke(() => AlCortarse(error: true));
@@ -277,6 +282,6 @@ public sealed class Reproductor : IDisposable
         Interlocked.Increment(ref _sesion);
         lock (_cerrojo) Player.Stop();
         Player.Dispose();
-        _vlc.Dispose();
+        if (_vlcPropio) _vlc.Dispose();
     }
 }

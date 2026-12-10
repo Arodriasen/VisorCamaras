@@ -112,7 +112,7 @@
 
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                         <!-- La cámara: encendida o en privacidad, y calidad -->
-                        <StackPanel Orientation="Horizontal" Visibility="{Binding HayCamara, Converter={StaticResource BoolToVis}}">
+                        <StackPanel Orientation="Horizontal" Visibility="{Binding VerUna, Converter={StaticResource BoolToVis}}">
                             <Button Command="{Binding AlternarPrivacidadCommand}" Margin="0,0,4,0"
                                     ToolTip="Modo privacidad: apagar o encender la cámara. La primera vez pide la contraseña de tu cuenta TP-Link (clic derecho para cambiarla).">
                                 <Button.ContextMenu>
@@ -190,7 +190,13 @@
                             </ToggleButton>
                         </StackPanel>
 
-                        <!-- La ventana -->
+                        <!-- La ventana: mosaico (con dos o más cámaras), fijar y pantalla completa -->
+                        <Border Style="{StaticResource StageSeparator}" Visibility="{Binding VerUna, Converter={StaticResource BoolToVis}}" />
+                        <ToggleButton Style="{StaticResource StageToggle}" IsChecked="{Binding Mosaico}"
+                                      Visibility="{Binding PuedeMosaico, Converter={StaticResource BoolToVis}}"
+                                      ToolTip="Ver todas las cámaras a la vez (en calidad SD). Pulsa una para verla en grande.">
+                            <md:PackIcon Kind="ViewGridOutline" />
+                        </ToggleButton>
                         <ToggleButton Style="{StaticResource StageToggle}" IsChecked="{Binding SiempreEncima}" ToolTip="Siempre encima de las demás ventanas">
                             <md:PackIcon Kind="PinOutline" />
                         </ToggleButton>
@@ -200,7 +206,7 @@
                     </StackPanel>
 
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,0,0">
-                        <TextBlock Text="{Binding Seleccionada.Nombre}" Foreground="{StaticResource StageText}" FontFamily="{StaticResource DisplayFont}"
+                        <TextBlock Text="{Binding NombreBarra}" Foreground="{StaticResource StageText}" FontFamily="{StaticResource DisplayFont}"
                                    FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                         <StackPanel Orientation="Horizontal" Margin="14,1,0,0" VerticalAlignment="Center"
                                     Visibility="{Binding EstadoCorto, Converter={StaticResource NullToVis}}">
@@ -211,9 +217,72 @@
                 </DockPanel>
             </Border>
 
+            <Grid>
+            <!-- Mosaico: una casilla por cámara, cada una con su vídeo. Lo de encima va dentro de cada VideoView. -->
+            <ItemsControl ItemsSource="{Binding Teselas}" Background="{StaticResource Stage}" Padding="2"
+                          Visibility="{Binding EnMosaico, Converter={StaticResource BoolToVis}}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <UniformGrid Columns="{Binding ColumnasMosaico}" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <!-- El reproductor se engancha y arranca al cargarse (AlCargarTesela): si empieza antes, VLC no tiene dónde pintar. -->
+                        <vlc:VideoView Margin="2" Background="{StaticResource Stage}" Loaded="AlCargarTesela">
+                            <Grid Cursor="Hand" ToolTip="{Binding Camara.Nombre}">
+                                <Grid.InputBindings>
+                                    <MouseBinding MouseAction="LeftClick" Command="{Binding AbrirCommand}" />
+                                </Grid.InputBindings>
+                                <Grid.Style>
+                                    <Style TargetType="Grid">
+                                        <Setter Property="Background" Value="{StaticResource Stage}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding EnDirecto}" Value="True">
+                                                <Setter Property="Background" Value="#01000000" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding HayPrivacidad}" Value="True">
+                                                <Setter Property="Background" Value="{StaticResource Stage}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Grid.Style>
+
+                                <!-- Conectando, sin conexión… -->
+                                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="16"
+                                            Visibility="{Binding HayMensaje, Converter={StaticResource BoolToVis}}">
+                                    <ProgressBar IsIndeterminate="True" Style="{StaticResource MaterialDesignCircularProgressBar}" Width="22" Height="22"
+                                                 Margin="0,0,0,8" Foreground="{StaticResource StageMuted}" />
+                                    <TextBlock Text="{Binding Mensaje}" Foreground="{StaticResource StageMuted}" TextWrapping="Wrap" TextAlignment="Center" FontSize="12" />
+                                </StackPanel>
+
+                                <!-- Modo privacidad -->
+                                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center"
+                                            Visibility="{Binding HayPrivacidad, Converter={StaticResource BoolToVis}}">
+                                    <md:PackIcon Kind="EyeOff" Width="32" Height="32" HorizontalAlignment="Center" Foreground="{StaticResource Warn}" />
+                                    <TextBlock Text="Modo privacidad" Foreground="{StaticResource StageMuted}" FontSize="13" Margin="0,8,0,0" HorizontalAlignment="Center" />
+                                </StackPanel>
+
+                                <!-- Nombre y estado -->
+                                <Border HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="8" Padding="10,5" CornerRadius="12" Background="#CC171B20">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Ellipse Style="{StaticResource EstadoPunto}" />
+                                        <TextBlock Text="{Binding Camara.Nombre}" Foreground="{StaticResource StageText}" FontSize="13" FontWeight="SemiBold"
+                                                   Margin="7,0,0,0" TextTrimming="CharacterEllipsis" MaxWidth="220" />
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                        </vlc:VideoView>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
             <!-- El vídeo es una ventana nativa: lo que va encima tiene que ir dentro de VideoView. -->
-            <vlc:VideoView x:Name="Video" Background="{StaticResource Stage}" MediaPlayer="{Binding Reproductor.Player}">
-                <Grid MouseLeftButtonDown="AlPulsarVideo">
+            <vlc:VideoView x:Name="Video" Background="{StaticResource Stage}" MediaPlayer="{Binding Reproductor.Player}"
+                           Visibility="{Binding EnMosaico, Converter={StaticResource InverseBoolToVis}}">
+                <!-- La capa de encima va en una ventana aparte que no se oculta con el VideoView: en el mosaico se
+                     esconde ella (si no, su fondo oscuro tapa las casillas). -->
+                <Grid MouseLeftButtonDown="AlPulsarVideo" Visibility="{Binding EnMosaico, Converter={StaticResource InverseBoolToVis}}">
                     <!-- Con vídeo, casi transparente (para recibir el doble clic); sin vídeo, oscuro: la ventana de VLC
                          vacía a veces se pinta gris claro. -->
                     <Grid.Style>
@@ -271,11 +340,11 @@
                             </DockPanel>
                             <DockPanel Margin="0,0,0,10">
                                 <Border Style="{StaticResource NumeroPaso}"><TextBlock Text="2" Style="{StaticResource TextoNumero}" /></Border>
-                                <TextBlock TextWrapping="Wrap" Margin="0,3,0,0" Text="En Información del dispositivo, apunta la dirección IP." />
+                                <TextBlock TextWrapping="Wrap" Margin="0,3,0,0" Text="Aquí, pulsa «Añadir cámara» y luego «Buscar»: aparecerán las cámaras de tu red." />
                             </DockPanel>
                             <DockPanel Margin="0,0,0,10">
                                 <Border Style="{StaticResource NumeroPaso}"><TextBlock Text="3" Style="{StaticResource TextoNumero}" /></Border>
-                                <TextBlock TextWrapping="Wrap" Margin="0,3,0,0" Text="Pulsa «Añadir cámara» y escribe la IP, el usuario y la contraseña." />
+                                <TextBlock TextWrapping="Wrap" Margin="0,3,0,0" Text="Elige la tuya, pon el usuario y la contraseña de la cuenta de la cámara y guarda." />
                             </DockPanel>
                         </StackPanel>
                         <Button Command="{Binding AnadirCommand}" HorizontalAlignment="Center" Margin="0,12,0,0">
@@ -354,6 +423,7 @@
                     </Button>
                 </Grid>
             </vlc:VideoView>
+            </Grid>
         </DockPanel>
     </Grid>
 </Window>
