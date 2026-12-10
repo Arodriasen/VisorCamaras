@@ -184,3 +184,13 @@ Lo que va encima del vídeo tiene que estar dentro del `VideoView` (el vídeo es
 - **1.2**: modo privacidad (acceso nuevo, SPAKE2+) y repaso visual de la barra y la lista.
 - **1.1**: busca la cámara por su MAC si cambia de IP; mover la cámara por ONVIF.
 - **1.0**: vídeo en directo, HD/SD, reconexión, fotos, sonido, pantalla completa.
+
+## Licencia
+
+[PolyForm Noncommercial 1.0.0](LICENSE.md): puedes usar, estudiar, modificar y compartir este código para fines **no
+comerciales** (uso personal, estudio, aficiones, o en organizaciones sin ánimo de lucro, educativas o públicas),
+manteniendo el aviso de copyright. **No se permite usarlo para ganar dinero** (venderlo, cobrar por él o usarlo en un
+producto o servicio comercial). Para un uso comercial, pide permiso al autor.
+
+Algunas partes del acceso a las Tapo están adaptadas de proyectos con licencia MIT y siguen bajo ella: ver
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
