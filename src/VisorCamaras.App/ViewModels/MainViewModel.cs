@@ -26,6 +26,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private readonly DispatcherTimerSencillo _ocultarAviso;
     private readonly IMotorCamara _motor;
     private readonly IPrivacidadCamara _privacidad;
+    private readonly IDescriptorCamara? _descriptor;
+    /// <summary>Cámaras a las que ya se ha preguntado modelo y si gira en esta sesión.</summary>
+    private readonly HashSet<Guid> _descritas = [];
     /// <summary>Las órdenes al motor van de una en una: «parar» nunca adelanta a «mover».</summary>
     private readonly SemaphoreSlim _motorLibre = new(1, 1);
     private bool _moviendo;
@@ -39,12 +42,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public static string CarpetaCapturas =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "VisorCamaras");
 
-    public MainViewModel(GestorCamaras gestor, Reproductor reproductor, IDialogos dialogos, IMotorCamara motor, IPrivacidadCamara privacidad)
+    public MainViewModel(GestorCamaras gestor, Reproductor reproductor, IDialogos dialogos, IMotorCamara motor, IPrivacidadCamara privacidad, IDescriptorCamara? descriptor = null)
     {
         _gestor = gestor;
         _dialogos = dialogos;
         _motor = motor;
         _privacidad = privacidad;
+        _descriptor = descriptor;
         Reproductor = reproductor;
         Reproductor.Cambio += (_, _) => AlCambiarVideo();
         Reproductor.IpCambiada += (_, ip) => AlCambiarIp(ip);
@@ -65,7 +69,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     // ——— Estado del vídeo ———
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HayCamara), nameof(CalidadAlta), nameof(Titulo), nameof(EstadoCorto), nameof(EstadoTono))]
+    [NotifyPropertyChangedFor(nameof(HayCamara), nameof(CalidadAlta), nameof(Titulo), nameof(EstadoCorto), nameof(EstadoTono), nameof(PuedeMover), nameof(VerMando))]
     [NotifyCanExecuteChangedFor(nameof(EditarCommand), nameof(QuitarCommand), nameof(SubirCommand), nameof(BajarCommand), nameof(ReintentarCommand), nameof(AlternarPrivacidadCommand), nameof(CambiarContrasenaTapoCommand))]
     private Camara? _seleccionada;
 
@@ -122,26 +126,56 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         Estado = Reproductor.Estado;
         Mensaje = Reproductor.Mensaje;
+        if (EnDirecto && Reproductor.Camara is { } c) Describir(c);
+    }
+
+    /// <summary>
+    /// Con el vídeo ya en marcha (la cámara responde), se le pregunta una vez su modelo y si gira, y se guarda.
+    /// Así las flechas solo salen en las que se mueven.
+    /// </summary>
+    private async void Describir(Camara c)
+    {
+        if (_descriptor is null || !_descritas.Add(c.Id)) return;
+        try
+        {
+            var d = await _descriptor.DescribirAsync(c);
+            if (d.PuedeMover is null) _descritas.Remove(c.Id); // no se ha sabido: otra vez la próxima
+            var antes = (c.Modelo, c.PuedeMover);
+            _gestor.RecordarDescripcion(c.Id, d.Modelo, d.PuedeMover);
+            if (antes != (c.Modelo, c.PuedeMover)) RefrescarEnLista(c);
+        }
+        catch (Exception e)
+        {
+            _descritas.Remove(c.Id);
+            RegistrarError(e);
+        }
+    }
+
+    /// <summary>Vuelve a pintar la cámara en la lista (IP o modelo nuevos) sin reconectar el vídeo.</summary>
+    private void RefrescarEnLista(Camara c)
+    {
+        var i = Camaras.IndexOf(c);
+        if (i < 0) return;
+        var elegida = Seleccionada == c;
+        _refrescando = true;
+        try
+        {
+            Camaras[i] = c;
+            if (elegida) Seleccionada = c;
+        }
+        finally
+        {
+            _refrescando = false;
+        }
+        OnPropertyChanged(nameof(PuedeMover));
+        OnPropertyChanged(nameof(VerMando));
     }
 
     /// <summary>El router le ha dado otra IP: ya está guardada; se enseña en la lista y se avisa.</summary>
     private void AlCambiarIp(string ip)
     {
         if (Reproductor.Camara is not { } c) return;
-        var i = Camaras.IndexOf(c);
-        if (i >= 0)
-        {
-            _refrescando = true;
-            try
-            {
-                Camaras[i] = c;
-                Seleccionada = c;
-            }
-            finally
-            {
-                _refrescando = false;
-            }
-        }
+        RefrescarEnLista(c);
         MostrarAviso($"{c.Nombre} tenía otra IP: ahora es {ip} (ya guardada).", TimeSpan.FromSeconds(10));
     }
 
@@ -154,12 +188,15 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     partial void OnMandoVisibleChanged(bool value) => _gestor.CambiarAjustes(a => a with { MandoVisible = value });
 
     /// <summary>Las flechas solo salen con el vídeo en marcha.</summary>
-    public bool VerMando => MandoVisible && EnDirecto && Privada != true;
+    public bool VerMando => MandoVisible && PuedeMover && EnDirecto && Privada != true;
+
+    /// <summary>Las cámaras fijas (C100, C110, C310…) no giran: sin flechas. Mientras no se sepa, se enseñan.</summary>
+    public bool PuedeMover => Seleccionada?.PuedeMover != false;
 
     /// <summary>Empieza a girar (al pulsar una flecha); para con <see cref="PararMover"/> al soltarla.</summary>
     public async void EmpezarMover(Direccion direccion)
     {
-        if (Seleccionada is not { } c || !EnDirecto) return;
+        if (Seleccionada is not { } c || !EnDirecto || !PuedeMover) return;
         _moviendo = true;
         await _motorLibre.WaitAsync();
         try

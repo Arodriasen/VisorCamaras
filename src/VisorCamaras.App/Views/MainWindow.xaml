@@ -70,7 +70,10 @@
                                     <StackPanel>
                                         <TextBlock Text="{Binding Nombre}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                                         <!-- La elegida dice cómo está; las demás, su IP. -->
-                                        <TextBlock x:Name="Ip" Text="{Binding Host}" Style="{StaticResource Hint}" />
+                                        <StackPanel x:Name="Ip" Orientation="Horizontal">
+                                            <TextBlock Text="{Binding Modelo, StringFormat='{}{0} · ', TargetNullValue=''}" Style="{StaticResource Hint}" />
+                                            <TextBlock Text="{Binding Host}" Style="{StaticResource Hint}" />
+                                        </StackPanel>
                                         <StackPanel x:Name="Estado" Orientation="Horizontal" Visibility="Collapsed"
                                                     DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=ListBox}}">
                                             <Ellipse Style="{StaticResource EstadoPunto}" Width="7" Height="7" />
@@ -180,9 +183,9 @@
                             <Button Style="{StaticResource StageButton}" Command="{Binding AbrirCapturasCommand}" ToolTip="Abrir la carpeta de las fotos">
                                 <md:PackIcon Kind="FolderOutline" />
                             </Button>
-                            <Border Style="{StaticResource StageSeparator}" />
+                            <Border Style="{StaticResource StageSeparator}" Visibility="{Binding PuedeMover, Converter={StaticResource BoolToVis}}" />
 
-                            <ToggleButton Style="{StaticResource StageToggle}" IsChecked="{Binding MandoVisible}" ToolTip="Mostrar u ocultar las flechas para mover la cámara (también con las flechas del teclado)">
+                            <ToggleButton Style="{StaticResource StageToggle}" IsChecked="{Binding MandoVisible}" Visibility="{Binding PuedeMover, Converter={StaticResource BoolToVis}}" ToolTip="Mostrar u ocultar las flechas para mover la cámara (también con las flechas del teclado)">
                                 <md:PackIcon Kind="ArrowAll" />
                             </ToggleButton>
                         </StackPanel>

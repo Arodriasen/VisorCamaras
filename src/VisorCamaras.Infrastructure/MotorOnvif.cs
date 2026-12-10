@@ -17,8 +17,53 @@ namespace VisorCamaras.Infrastructure;
 /// Mensajes SOAP a mano, sin librerías: ContinuousMove para empezar a girar y Stop para parar.
 /// Si la cámara no acepta el giro continuo, se mueve a pasos (RelativeMove).
 /// </summary>
-public sealed class MotorOnvif : IMotorCamara, IDisposable
+public sealed class MotorOnvif : IMotorCamara, IDescriptorCamara, IDisposable
 {
+    /// <summary>
+    /// Modelo (GetDeviceInformation) y si gira (GetNodes del servicio PTZ: una cámara fija no tiene nodos con
+    /// espacios de giro, o contesta con error). Lo que no se pueda saber queda en null.
+    /// </summary>
+    public async Task<DescripcionCamara> DescribirAsync(Camara camara, CancellationToken cancelar = default)
+    {
+        Sesion s;
+        try
+        {
+            s = await SesionAsync(camara, cancelar);
+        }
+        catch (Exception e) when (e is ErrorMovimiento or FalloSoap)
+        {
+            return new DescripcionCamara(null, null);
+        }
+
+        string? modelo = null;
+        try
+        {
+            var info = await EnviarAsync(camara, s, NsDevice, $"""<GetDeviceInformation xmlns="{NsDevice}"/>""", cancelar);
+            modelo = info.Descendants().FirstOrDefault(e => e.Name.LocalName == "Model")?.Value.Trim();
+        }
+        catch (Exception e) when (e is ErrorMovimiento or FalloSoap)
+        {
+            // Sin modelo: no pasa nada.
+        }
+
+        bool? puedeMover;
+        try
+        {
+            var nodos = await EnviarAsync(camara, s, NsPtz, $"""<GetNodes xmlns="{NsPtz}"/>""", cancelar);
+            puedeMover = nodos.Descendants().Any(e => e.Name.LocalName is "ContinuousPanTiltVelocitySpace" or "RelativePanTiltTranslationSpace" or "AbsolutePanTiltPositionSpace");
+        }
+        catch (FalloSoap)
+        {
+            puedeMover = false;
+        }
+        catch (ErrorMovimiento)
+        {
+            // Fallo de red o un «500» vacío (modo privacidad): no se sabe; se vuelve a preguntar otra vez.
+            puedeMover = null;
+        }
+        return new DescripcionCamara(string.IsNullOrWhiteSpace(modelo) ? null : modelo, puedeMover);
+    }
+
     private const string NsPtz = "http://www.onvif.org/ver20/ptz/wsdl";
     private const string NsMedia = "http://www.onvif.org/ver10/media/wsdl";
     private const string NsDevice = "http://www.onvif.org/ver10/device/wsdl";

@@ -45,6 +45,23 @@ public sealed partial class Camara
     /// </summary>
     public string? Mac { get; private set; }
 
+    /// <summary>El modelo que dice la propia cámara (C200, C110…); null si aún no se sabe.</summary>
+    public string? Modelo { get; private set; }
+
+    /// <summary>¿Gira? (las Tapo C2xx y C5xx sí; las fijas como la C100 o la C310, no). null = aún no se sabe.</summary>
+    public bool? PuedeMover { get; private set; }
+
+    /// <summary>Apunta lo que la cámara dice de sí misma. true si ha cambiado algo.</summary>
+    public bool RecordarDescripcion(string? modelo, bool? puedeMover)
+    {
+        modelo = string.IsNullOrWhiteSpace(modelo) ? Modelo : modelo.Trim();
+        puedeMover ??= PuedeMover;
+        if (modelo == Modelo && puedeMover == PuedeMover) return false;
+        Modelo = modelo;
+        PuedeMover = puedeMover;
+        return true;
+    }
+
     private Camara(Guid id, string nombre, string host, int puerto, string usuario, string contrasena, Calidad calidad)
     {
         Id = id;
@@ -60,11 +77,13 @@ public sealed partial class Camara
         Cargar(Guid.NewGuid(), nombre, host, puerto, usuario, contrasena, calidad);
 
     /// <summary>Reconstruye una cámara guardada (con su id), validando igual que al crearla.</summary>
-    public static Camara Cargar(Guid id, string nombre, string host, int puerto, string usuario, string contrasena, Calidad calidad, string? mac = null)
+    public static Camara Cargar(Guid id, string nombre, string host, int puerto, string usuario, string contrasena, Calidad calidad,
+        string? mac = null, string? modelo = null, bool? puedeMover = null)
     {
         var c = new Camara(id, "", "", PuertoRtsp, "", "", calidad);
         c.Cambiar(nombre, host, puerto, usuario, contrasena);
         c.Mac = NormalizarMac(mac);
+        c.RecordarDescripcion(modelo, puedeMover);
         return c;
     }
 

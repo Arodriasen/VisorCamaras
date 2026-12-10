@@ -15,6 +15,10 @@ namespace VisorCamaras.App.Views;
 public partial class MainWindow : Window, IDialogos
 {
     private readonly IComprobadorRed _red;
+    /// <summary>Para el botón «Buscar» del formulario de cámara (lo pone App).</summary>
+    public IBuscadorCamaras? Buscador { get; set; }
+    /// <summary>Las IP de las cámaras ya añadidas (para marcarlas al buscar).</summary>
+    public Func<IReadOnlyCollection<string>>? HostsAnadidos { get; set; }
     private bool _pantallaCompleta;
     private WindowState _estadoPrevio;
 
@@ -137,7 +141,7 @@ public partial class MainWindow : Window, IDialogos
 
     public CamaraFormulario? PedirCamara(CamaraFormulario? inicial)
     {
-        var editor = new EditorCamaraWindow(new EditorCamaraViewModel(_red, inicial)) { Owner = this, Topmost = Topmost };
+        var editor = new EditorCamaraWindow(new EditorCamaraViewModel(_red, inicial, Buscador, HostsAnadidos?.Invoke())) { Owner = this, Topmost = Topmost };
         return editor.ShowDialog() == true ? editor.Vm.Resultado : null;
     }
 

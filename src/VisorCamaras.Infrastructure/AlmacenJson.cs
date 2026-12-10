@@ -31,7 +31,7 @@ public sealed class AlmacenJson(string archivo) : IAlmacenConfiguracion
         {
             try
             {
-                camaras.Add(Camara.Cargar(c.Id, c.Nombre, c.Host, c.Puerto, c.Usuario, Descifrar(c.Contrasena), c.Calidad, c.Mac));
+                camaras.Add(Camara.Cargar(c.Id, c.Nombre, c.Host, c.Puerto, c.Usuario, Descifrar(c.Contrasena), c.Calidad, c.Mac, c.Modelo, c.PuedeMover));
             }
             catch (Exception e) when (e is DatoNoValido or CryptographicException or FormatException)
             {
@@ -66,6 +66,8 @@ public sealed class AlmacenJson(string archivo) : IAlmacenConfiguracion
                     Contrasena = Cifrar(c.Contrasena),
                     Calidad = c.Calidad,
                     Mac = c.Mac,
+                    Modelo = c.Modelo,
+                    PuedeMover = c.PuedeMover,
                 })
                 .ToList(),
             Ajustes = new AjustesDto
@@ -122,6 +124,8 @@ public sealed class AlmacenJson(string archivo) : IAlmacenConfiguracion
         public string Contrasena { get; set; } = "";
         public Calidad Calidad { get; set; }
         public string? Mac { get; set; }
+        public string? Modelo { get; set; }
+        public bool? PuedeMover { get; set; }
     }
 
     private sealed class AjustesDto

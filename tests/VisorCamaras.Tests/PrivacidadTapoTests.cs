@@ -85,7 +85,7 @@ public class PrivacidadTapoTests
     /// Una Tapo de mentira con el lado de la cámara de SPAKE2+ (Y = y·G + w0·N, Z = y·(X − w0·M), V = y·w1·G)
     /// y el canal /ds con AES-CCM: si cliente y cámara no hacen exactamente las mismas cuentas, no se entienden.
     /// </summary>
-    private sealed class TapoFalsa(string contrasenaCuenta) : HttpMessageHandler
+    internal sealed class TapoFalsa(string contrasenaCuenta, JsonObject? extraCrypt = null, bool usaSha256 = false) : HttpMessageHandler
     {
         private const int Iteraciones = 1000;
         private readonly byte[] _sal = RandomNumberGenerator.GetBytes(16);
@@ -97,6 +97,7 @@ public class PrivacidadTapoTests
 
         public bool Privada { get; private set; } = true;
         public int Entradas { get; private set; }
+        public int Registros { get; private set; }
         public List<long> Seqs { get; } = [];
         public List<string> Recibido { get; } = [];
 
@@ -114,7 +115,12 @@ public class PrivacidadTapoTests
                 // La cámara de verdad no entiende los caracteres escapados (\u002B en vez de «+»): -40210.
                 Assert.DoesNotContain("\\u", texto);
                 var p = JsonNode.Parse(texto)!["params"]!;
-                return p["sub_method"]!.GetValue<string>() == "pake_register" ? Registro(p) : Compartir(p);
+                return p["sub_method"]!.GetValue<string>() switch
+                {
+                    "discover" => Json("""{"error_code":0,"result":{"mac":"021A2B3C4D5E","sub_method":"discover","tpap":{"pake":[2],"tls":1,"noc":1,"port":443}}}"""),
+                    "pake_register" => Registro(p),
+                    _ => Compartir(p),
+                };
             }
             Assert.StartsWith("/stok=", ruta);
             if (ruta != $"/stok={_stok}/ds") return Json("""{"error_code":-40401}""");
@@ -124,9 +130,11 @@ public class PrivacidadTapoTests
         private HttpResponseMessage Registro(JsonNode p)
         {
             Assert.Equal("admin", p["username"]!.GetValue<string>());
+            Registros++;
             _azarCliente = Convert.FromBase64String(p["user_random"]!.GetValue<string>());
             _azarCamara = RandomNumberGenerator.GetBytes(32);
-            (_w0, _w1) = Spake2Plus.Derivar(Spake2Plus.Credencial(contrasenaCuenta), _sal, Iteraciones);
+            var resumen = usaSha256 ? Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(contrasenaCuenta))) : Spake2Plus.Credencial(contrasenaCuenta);
+            (_w0, _w1) = Spake2Plus.Derivar(ClienteTapo.ExtraCrypt(resumen, extraCrypt), _sal, Iteraciones);
             _y = Spake2Plus.Azar();
             _Y = P256.Sumar(P256.Multiplicar(_y, P256.G), P256.Multiplicar(_w0, Spake2Plus.N));
             return Json(new JsonObject
@@ -136,6 +144,7 @@ public class PrivacidadTapoTests
                     ["sub_method"] = "pake_register", ["cipher_suites"] = 1, ["iterations"] = Iteraciones, ["encryption"] = "aes_128_ccm",
                     ["dev_salt"] = Convert.ToBase64String(_sal), ["dev_random"] = Convert.ToBase64String(_azarCamara),
                     ["dev_share"] = Convert.ToBase64String(P256.Codificar(_Y)),
+                    ["extra_crypt"] = extraCrypt?.DeepClone(),
                 },
                 ["error_code"] = 0,
             }.ToJsonString());

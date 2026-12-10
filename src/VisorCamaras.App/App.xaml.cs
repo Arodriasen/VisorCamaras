@@ -52,10 +52,15 @@ public partial class App : System.Windows.Application
         }
 
         var red = new ComprobadorTcp();
-        var localizador = new LocalizadorCamaras(gestor, new ExploradorRed());
+        var explorador = new ExploradorRed();
+        var localizador = new LocalizadorCamaras(gestor, explorador);
         _motor = new MotorOnvif();
         MainViewModel.RegistrarError = RegistroErrores.Escribir;
-        var ventana = new MainWindow(red);
+        var ventana = new MainWindow(red)
+        {
+            Buscador = new BuscadorCamaras(explorador),
+            HostsAnadidos = () => gestor.Camaras.Select(c => c.Host).ToList(),
+        };
         _tapo = new ClienteTapo();
         // Diagnóstico del modo privacidad: pasos y códigos de la cámara (sin contraseñas ni claves).
         var registroTapo = Path.Combine(Path.GetDirectoryName(RegistroErrores.Archivo)!, "tapo.log");
@@ -64,7 +69,7 @@ public partial class App : System.Windows.Application
             Directory.CreateDirectory(Path.GetDirectoryName(registroTapo)!);
             File.AppendAllText(registroTapo, $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {texto}\n");
         };
-        _main = new MainViewModel(gestor, new Reproductor(red, localizador), ventana, _motor, _tapo);
+        _main = new MainViewModel(gestor, new Reproductor(red, localizador), ventana, _motor, _tapo, _motor);
         ventana.DataContext = _main;
         MainWindow = ventana;
         ventana.Show();

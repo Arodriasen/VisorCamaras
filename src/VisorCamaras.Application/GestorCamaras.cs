@@ -54,6 +54,12 @@ public sealed class GestorCamaras(IAlmacenConfiguracion almacen)
         Guardar();
     }
 
+    /// <summary>Apunta el modelo y si gira (solo guarda si cambia algo).</summary>
+    public void RecordarDescripcion(Guid id, string? modelo, bool? puedeMover)
+    {
+        if (Buscar(id)?.RecordarDescripcion(modelo, puedeMover) == true) Guardar();
+    }
+
     /// <summary>Apunta la MAC de la cámara (solo guarda si es nueva).</summary>
     public void RecordarMac(Guid id, string mac)
     {

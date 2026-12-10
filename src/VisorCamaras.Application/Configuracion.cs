@@ -83,3 +83,22 @@ public interface IPrivacidadCamara
 
     Task PonerPrivacidadAsync(Camara camara, string contrasenaCuenta, bool privada, CancellationToken cancelar = default);
 }
+
+/// <summary>Lo que la cámara dice de sí misma.</summary>
+public sealed record DescripcionCamara(string? Modelo, bool? PuedeMover);
+
+/// <summary>Pregunta a la cámara su modelo y si puede girar (ONVIF, con la cuenta de la cámara).</summary>
+public interface IDescriptorCamara
+{
+    /// <summary>null en lo que no se haya podido saber (no contesta, no lo dice…).</summary>
+    Task<DescripcionCamara> DescribirAsync(Camara camara, CancellationToken cancelar = default);
+}
+
+/// <summary>Una cámara encontrada en la red de casa.</summary>
+public sealed record CamaraEncontrada(string Ip, string? Mac, string? Modelo);
+
+/// <summary>Busca las cámaras de la red de casa (para añadirlas sin escribir la IP).</summary>
+public interface IBuscadorCamaras
+{
+    Task<IReadOnlyList<CamaraEncontrada>> BuscarAsync(CancellationToken cancelar = default);
+}

@@ -20,6 +20,40 @@
         <TextBox md:HintAssist.Hint="Nombre" Text="{Binding Nombre, UpdateSourceTrigger=PropertyChanged}" MaxLength="60"
                  Style="{StaticResource MaterialDesignOutlinedTextBox}" Margin="0,0,0,12" x:Name="CampoNombre" />
 
+        <!-- Buscar las cámaras de la red para no tener que escribir la IP -->
+        <Border Background="{StaticResource Ground}" CornerRadius="8" Padding="12,10" Margin="0,0,0,14"
+                Visibility="{Binding PuedeBuscar, Converter={StaticResource BoolToVis}}">
+            <StackPanel>
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Command="{Binding BuscarCommand}" Style="{StaticResource MaterialDesignOutlinedButton}"
+                            Height="34" VerticalAlignment="Center" Margin="10,0,0,0" IsEnabled="{Binding Buscando, Converter={StaticResource InvertBool}}">
+                        <StackPanel Orientation="Horizontal">
+                            <md:PackIcon Kind="Magnify" VerticalAlignment="Center" />
+                            <TextBlock Text="Buscar" Margin="6,0,0,0" />
+                        </StackPanel>
+                    </Button>
+                    <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" FontSize="13" Foreground="{StaticResource Muted}"
+                               Text="{Binding ResultadoBusqueda, TargetNullValue='¿No sabes la IP? Busca las cámaras de tu red.'}" />
+                </DockPanel>
+                <ProgressBar IsIndeterminate="True" Margin="0,8,0,0" Height="3"
+                             Visibility="{Binding Buscando, Converter={StaticResource BoolToVis}}" />
+                <ListBox ItemsSource="{Binding Encontradas}" SelectedItem="{Binding Elegida}" Margin="0,8,0,0" MaxHeight="150"
+                         Visibility="{Binding HayEncontradas, Converter={StaticResource BoolToVis}}">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Orientation="Horizontal">
+                                <md:PackIcon Kind="Cctv" Width="20" Height="20" Foreground="{StaticResource Brand}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Titulo}" FontWeight="SemiBold" />
+                                    <TextBlock Text="{Binding Detalle}" Style="{StaticResource Hint}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </StackPanel>
+        </Border>
+
         <Grid Margin="0,0,0,4">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
