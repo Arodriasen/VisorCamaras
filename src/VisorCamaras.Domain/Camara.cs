@@ -23,7 +23,7 @@ public enum Direccion
 public sealed class DatoNoValido(string mensaje) : Exception(mensaje);
 
 /// <summary>
-/// Una cámara IP de la red de casa que emite por RTSP (Tapo C200 y parecidas). Usuario y contraseña
+/// Una cámara IP de la red de casa que emite por RTSP (las Tapo enchufadas a la corriente). Usuario y contraseña
 /// son los de la «cuenta de la cámara» que se crea en la app Tapo, no los de la cuenta TP-Link.
 /// </summary>
 public sealed partial class Camara
@@ -45,7 +45,7 @@ public sealed partial class Camara
     /// </summary>
     public string? Mac { get; private set; }
 
-    /// <summary>El modelo que dice la propia cámara (C200, C110…); null si aún no se sabe.</summary>
+    /// <summary>El modelo que dice la propia cámara («Tapo C200», «Tapo C110»…); null si aún no se sabe.</summary>
     public string? Modelo { get; private set; }
 
     /// <summary>¿Gira? (las Tapo C2xx y C5xx sí; las fijas como la C100 o la C310, no). null = aún no se sabe.</summary>
