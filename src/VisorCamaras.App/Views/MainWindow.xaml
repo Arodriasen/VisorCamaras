@@ -1,0 +1,356 @@
+<Window x:Class="VisorCamaras.App.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:md="http://materialdesigninxaml.net/winfx/xaml/themes"
+        xmlns:vlc="clr-namespace:LibVLCSharp.WPF;assembly=LibVLCSharp.WPF"
+        xmlns:vm="clr-namespace:VisorCamaras.App.ViewModels"
+        mc:Ignorable="d"
+        d:DataContext="{d:DesignInstance vm:MainViewModel}"
+        Title="{Binding Titulo}"
+        Icon="pack://application:,,,/Assets/app.ico"
+        Width="1180" Height="720" MinWidth="560" MinHeight="380"
+        WindowStartupLocation="CenterScreen"
+        Topmost="{Binding SiempreEncima}"
+        Background="{StaticResource Stage}"
+        FontFamily="{StaticResource BodyFont}"
+        TextElement.Foreground="{StaticResource Ink}"
+        PreviewKeyDown="AlPulsarTecla" PreviewKeyUp="AlSoltarTecla" Deactivated="AlDesactivar">
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition x:Name="ColumnaPanel" Width="250" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- ——— Panel de cámaras ——— -->
+        <Border x:Name="Panel" Grid.Column="0" Background="{StaticResource Ground}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,1,0">
+            <DockPanel Margin="14,14,14,12">
+                <DockPanel DockPanel.Dock="Top" Margin="2,0,0,10">
+                    <Button DockPanel.Dock="Right" Command="{Binding AnadirCommand}" ToolTip="Añadir cámara"
+                            Style="{StaticResource MaterialDesignFlatButton}" Padding="8,0" Height="32">
+                        <StackPanel Orientation="Horizontal">
+                            <md:PackIcon Kind="Plus" Width="18" Height="18" VerticalAlignment="Center" />
+                            <TextBlock Text="Añadir" Margin="4,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <TextBlock Text="Cámaras" FontFamily="{StaticResource DisplayFont}" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" />
+                </DockPanel>
+
+                <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,8,0,0"
+                            Visibility="{Binding HayCamara, Converter={StaticResource BoolToVis}}">
+                    <Button Style="{StaticResource PanelButton}" Command="{Binding EditarCommand}" ToolTip="Cambiar los datos de la cámara">
+                        <md:PackIcon Kind="Pencil" />
+                    </Button>
+                    <Button Style="{StaticResource PanelButton}" Command="{Binding SubirCommand}" ToolTip="Subir en la lista">
+                        <md:PackIcon Kind="ChevronUp" />
+                    </Button>
+                    <Button Style="{StaticResource PanelButton}" Command="{Binding BajarCommand}" ToolTip="Bajar en la lista">
+                        <md:PackIcon Kind="ChevronDown" />
+                    </Button>
+                    <Button Style="{StaticResource PanelButton}" Command="{Binding QuitarCommand}" ToolTip="Quitar de la lista">
+                        <md:PackIcon Kind="DeleteOutline" />
+                    </Button>
+                </StackPanel>
+
+                <Grid>
+                    <ListBox ItemsSource="{Binding Camaras}" SelectedItem="{Binding Seleccionada}"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem" BasedOn="{StaticResource MaterialDesignListBoxItem}">
+                                <Setter Property="Padding" Value="10,8" />
+                                <Setter Property="Margin" Value="0,0,0,4" />
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel ToolTip="{Binding Host}">
+                                    <md:PackIcon Kind="Cctv" Width="22" Height="22" Foreground="{StaticResource Brand}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Nombre}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                        <!-- La elegida dice cómo está; las demás, su IP. -->
+                                        <TextBlock x:Name="Ip" Text="{Binding Host}" Style="{StaticResource Hint}" />
+                                        <StackPanel x:Name="Estado" Orientation="Horizontal" Visibility="Collapsed"
+                                                    DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=ListBox}}">
+                                            <Ellipse Style="{StaticResource EstadoPunto}" Width="7" Height="7" />
+                                            <TextBlock Text="{Binding EstadoCorto}" Style="{StaticResource Hint}" Margin="6,0,0,0" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </DockPanel>
+                                <DataTemplate.Triggers>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True" />
+                                            <Condition Binding="{Binding DataContext.EstadoCorto, RelativeSource={RelativeSource AncestorType=ListBox}, Converter={StaticResource NullToBool}}" Value="True" />
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter TargetName="Ip" Property="Visibility" Value="Collapsed" />
+                                        <Setter TargetName="Estado" Property="Visibility" Value="Visible" />
+                                    </MultiDataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <StackPanel VerticalAlignment="Center" Margin="6,0"
+                                Visibility="{Binding SinCamaras, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="Aún no hay cámaras." HorizontalAlignment="Center" Style="{StaticResource Hint}" FontSize="13" />
+                    </StackPanel>
+                </Grid>
+            </DockPanel>
+        </Border>
+
+        <!-- ——— Vídeo ——— -->
+        <DockPanel Grid.Column="1">
+            <Border x:Name="BarraVideo" DockPanel.Dock="Top" Background="{StaticResource StageBar}" Padding="6,4">
+                <DockPanel>
+                    <ToggleButton DockPanel.Dock="Left" Style="{StaticResource StageButton}" IsChecked="{Binding PanelVisible}" ToolTip="Mostrar u ocultar la lista de cámaras">
+                        <md:PackIcon Kind="Menu" />
+                    </ToggleButton>
+
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                        <!-- La cámara: encendida o en privacidad, y calidad -->
+                        <StackPanel Orientation="Horizontal" Visibility="{Binding HayCamara, Converter={StaticResource BoolToVis}}">
+                            <Button Command="{Binding AlternarPrivacidadCommand}" Margin="0,0,4,0"
+                                    ToolTip="Modo privacidad: apagar o encender la cámara. La primera vez pide la contraseña de tu cuenta TP-Link (clic derecho para cambiarla).">
+                                <Button.ContextMenu>
+                                    <ContextMenu>
+                                        <MenuItem Header="Contraseña de la cuenta TP-Link…" Command="{Binding CambiarContrasenaTapoCommand}" />
+                                    </ContextMenu>
+                                </Button.ContextMenu>
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource StageButton}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HayPrivacidad}" Value="True">
+                                                <Setter Property="Foreground" Value="{StaticResource Warn}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                                <md:PackIcon>
+                                    <md:PackIcon.Style>
+                                        <Style TargetType="md:PackIcon">
+                                            <Setter Property="Kind" Value="Eye" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HayPrivacidad}" Value="True">
+                                                    <Setter Property="Kind" Value="EyeOff" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </md:PackIcon.Style>
+                                </md:PackIcon>
+                            </Button>
+                            <Border CornerRadius="6" Background="#262C33" VerticalAlignment="Center"
+                                    ToolTip="Calidad: HD (1080p) o SD (más ligera, por si la wifi va justa)">
+                                <StackPanel Orientation="Horizontal">
+                                    <RadioButton Content="HD" GroupName="calidad" IsChecked="{Binding CalidadAlta}" Style="{StaticResource MaterialDesignTabRadioButton}"
+                                                 Foreground="{StaticResource StageText}" MinWidth="44" Height="32" Padding="8,0" />
+                                    <RadioButton Content="SD" GroupName="calidad" IsChecked="{Binding CalidadAlta, Converter={StaticResource InvertBool}}" Style="{StaticResource MaterialDesignTabRadioButton}"
+                                                 Foreground="{StaticResource StageText}" MinWidth="44" Height="32" Padding="8,0" />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource StageSeparator}" />
+
+                            <!-- Lo que se oye y las fotos -->
+                            <ToggleButton IsChecked="{Binding Silencio}" ToolTip="Silenciar o escuchar el micrófono de la cámara">
+                                <ToggleButton.Style>
+                                    <Style TargetType="ToggleButton" BasedOn="{StaticResource StageButton}">
+                                        <Style.Triggers>
+                                            <Trigger Property="IsChecked" Value="True">
+                                                <Setter Property="Foreground" Value="{StaticResource StageMuted}" />
+                                            </Trigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </ToggleButton.Style>
+                                <md:PackIcon>
+                                    <md:PackIcon.Style>
+                                        <Style TargetType="md:PackIcon">
+                                            <Setter Property="Kind" Value="VolumeHigh" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Silencio}" Value="True">
+                                                    <Setter Property="Kind" Value="VolumeOff" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </md:PackIcon.Style>
+                                </md:PackIcon>
+                            </ToggleButton>
+                            <Button Style="{StaticResource StageButton}" Command="{Binding CapturarCommand}" ToolTip="Hacer una foto (se guarda en Imágenes\VisorCamaras)">
+                                <md:PackIcon Kind="CameraOutline" />
+                            </Button>
+                            <Button Style="{StaticResource StageButton}" Command="{Binding AbrirCapturasCommand}" ToolTip="Abrir la carpeta de las fotos">
+                                <md:PackIcon Kind="FolderOutline" />
+                            </Button>
+                            <Border Style="{StaticResource StageSeparator}" />
+
+                            <ToggleButton Style="{StaticResource StageToggle}" IsChecked="{Binding MandoVisible}" ToolTip="Mostrar u ocultar las flechas para mover la cámara (también con las flechas del teclado)">
+                                <md:PackIcon Kind="ArrowAll" />
+                            </ToggleButton>
+                        </StackPanel>
+
+                        <!-- La ventana -->
+                        <ToggleButton Style="{StaticResource StageToggle}" IsChecked="{Binding SiempreEncima}" ToolTip="Siempre encima de las demás ventanas">
+                            <md:PackIcon Kind="PinOutline" />
+                        </ToggleButton>
+                        <Button Style="{StaticResource StageButton}" Click="AlternarPantallaCompleta" ToolTip="Pantalla completa (F11 o doble clic en el vídeo)">
+                            <md:PackIcon Kind="Fullscreen" />
+                        </Button>
+                    </StackPanel>
+
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,0,0">
+                        <TextBlock Text="{Binding Seleccionada.Nombre}" Foreground="{StaticResource StageText}" FontFamily="{StaticResource DisplayFont}"
+                                   FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        <StackPanel Orientation="Horizontal" Margin="14,1,0,0" VerticalAlignment="Center"
+                                    Visibility="{Binding EstadoCorto, Converter={StaticResource NullToVis}}">
+                            <Ellipse Style="{StaticResource EstadoPunto}" />
+                            <TextBlock Text="{Binding EstadoCorto}" Foreground="{StaticResource StageMuted}" FontSize="13" Margin="7,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <!-- El vídeo es una ventana nativa: lo que va encima tiene que ir dentro de VideoView. -->
+            <vlc:VideoView x:Name="Video" Background="{StaticResource Stage}" MediaPlayer="{Binding Reproductor.Player}">
+                <Grid MouseLeftButtonDown="AlPulsarVideo">
+                    <!-- Con vídeo, casi transparente (para recibir el doble clic); sin vídeo, oscuro: la ventana de VLC
+                         vacía a veces se pinta gris claro. -->
+                    <Grid.Style>
+                        <Style TargetType="Grid">
+                            <Setter Property="Background" Value="{StaticResource Stage}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding EnDirecto}" Value="True">
+                                    <Setter Property="Background" Value="#01000000" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Grid.Style>
+                    <!-- Conectando, sin conexión… -->
+                    <Border HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="460" Padding="22,18" CornerRadius="12" Background="#E6171B20"
+                            Visibility="{Binding HayMensaje, Converter={StaticResource BoolToVis}}">
+                        <StackPanel>
+                            <ProgressBar IsIndeterminate="True" Style="{StaticResource MaterialDesignCircularProgressBar}" Width="28" Height="28" Margin="0,0,0,12"
+                                         Foreground="{StaticResource StageText}" />
+                            <TextBlock Text="{Binding Mensaje}" Foreground="{StaticResource StageText}" TextWrapping="Wrap" TextAlignment="Center" FontSize="14" />
+                            <Button Content="Reintentar ahora" Command="{Binding ReintentarCommand}" HorizontalAlignment="Center" Margin="0,14,0,0"
+                                    Style="{StaticResource MaterialDesignOutlinedButton}" Foreground="{StaticResource StageText}" BorderBrush="{StaticResource StageMuted}" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Sin cámaras -->
+                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="420"
+                                Visibility="{Binding SinCamaras, Converter={StaticResource BoolToVis}}">
+                        <md:PackIcon Kind="Cctv" Width="64" Height="64" HorizontalAlignment="Center" Foreground="{StaticResource StageMuted}" />
+                        <TextBlock Text="Añade tu cámara para verla aquí" Foreground="{StaticResource StageText}" FontFamily="{StaticResource DisplayFont}"
+                                   FontSize="22" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,16,0,18" />
+                        <!-- Son pasos de verdad (en este orden): por eso van numerados. -->
+                        <StackPanel TextElement.Foreground="{StaticResource StageMuted}" TextElement.FontSize="14">
+                            <StackPanel.Resources>
+                                <Style x:Key="NumeroPaso" TargetType="Border">
+                                    <Setter Property="DockPanel.Dock" Value="Left" />
+                                    <Setter Property="Width" Value="24" />
+                                    <Setter Property="Height" Value="24" />
+                                    <Setter Property="CornerRadius" Value="12" />
+                                    <Setter Property="Background" Value="#262C33" />
+                                    <Setter Property="Margin" Value="0,0,12,0" />
+                                    <Setter Property="VerticalAlignment" Value="Top" />
+                                </Style>
+                                <Style x:Key="TextoNumero" TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="{StaticResource StageText}" />
+                                    <Setter Property="FontSize" Value="12" />
+                                    <Setter Property="FontWeight" Value="SemiBold" />
+                                    <Setter Property="HorizontalAlignment" Value="Center" />
+                                    <Setter Property="VerticalAlignment" Value="Center" />
+                                </Style>
+                            </StackPanel.Resources>
+                            <DockPanel Margin="0,0,0,10">
+                                <Border Style="{StaticResource NumeroPaso}"><TextBlock Text="1" Style="{StaticResource TextoNumero}" /></Border>
+                                <TextBlock TextWrapping="Wrap" Margin="0,3,0,0"
+                                           Text="En la app Tapo del móvil: ajustes de la cámara → Ajustes avanzados → Cuenta de la cámara. Crea un usuario y una contraseña." />
+                            </DockPanel>
+                            <DockPanel Margin="0,0,0,10">
+                                <Border Style="{StaticResource NumeroPaso}"><TextBlock Text="2" Style="{StaticResource TextoNumero}" /></Border>
+                                <TextBlock TextWrapping="Wrap" Margin="0,3,0,0" Text="En Información del dispositivo, apunta la dirección IP." />
+                            </DockPanel>
+                            <DockPanel Margin="0,0,0,10">
+                                <Border Style="{StaticResource NumeroPaso}"><TextBlock Text="3" Style="{StaticResource TextoNumero}" /></Border>
+                                <TextBlock TextWrapping="Wrap" Margin="0,3,0,0" Text="Pulsa «Añadir cámara» y escribe la IP, el usuario y la contraseña." />
+                            </DockPanel>
+                        </StackPanel>
+                        <Button Command="{Binding AnadirCommand}" HorizontalAlignment="Center" Margin="0,12,0,0">
+                            <StackPanel Orientation="Horizontal">
+                                <md:PackIcon Kind="Plus" VerticalAlignment="Center" />
+                                <TextBlock Text="Añadir cámara" Margin="6,0,0,0" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+
+                    <!-- Modo privacidad puesto: tapa todo el vídeo (la cámara manda su propio texto, que se mezclaría). -->
+                    <Grid Background="{StaticResource Stage}" Visibility="{Binding HayPrivacidad, Converter={StaticResource BoolToVis}}">
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="400">
+                            <Border Width="88" Height="88" CornerRadius="44" Background="#2A2418" HorizontalAlignment="Center">
+                                <md:PackIcon Kind="EyeOff" Width="40" Height="40" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{StaticResource Warn}" />
+                            </Border>
+                            <TextBlock Text="Cámara en modo privacidad" Foreground="{StaticResource StageText}" FontFamily="{StaticResource DisplayFont}"
+                                       FontSize="22" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,20,0,6" />
+                            <TextBlock Text="Tiene la lente escondida: no se ve nada y no se puede mover." Foreground="{StaticResource StageMuted}"
+                                       FontSize="14" TextWrapping="Wrap" TextAlignment="Center" />
+                            <Button Command="{Binding AlternarPrivacidadCommand}" HorizontalAlignment="Center" Margin="0,22,0,0" Height="40" Padding="18,0">
+                                <StackPanel Orientation="Horizontal">
+                                    <md:PackIcon Kind="Eye" VerticalAlignment="Center" />
+                                    <TextBlock Text="Encender la cámara" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Aviso pasajero (foto guardada) -->
+                    <Border HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,24" Padding="14,8" CornerRadius="18" Background="#E6171B20"
+                            Visibility="{Binding Aviso, Converter={StaticResource NullToVis}}">
+                        <TextBlock Text="{Binding Aviso}" Foreground="{StaticResource StageText}" />
+                    </Border>
+
+                    <!-- Flechas para mover la cámara: gira mientras se mantiene pulsada. -->
+                    <Border HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,22,22" Width="132" Height="132" CornerRadius="66"
+                            Background="#99171B20" Visibility="{Binding VerMando, Converter={StaticResource BoolToVis}}">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition />
+                                <RowDefinition />
+                                <RowDefinition />
+                            </Grid.RowDefinitions>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition />
+                                <ColumnDefinition />
+                                <ColumnDefinition />
+                            </Grid.ColumnDefinitions>
+                            <Button Grid.Row="0" Grid.Column="1" Tag="Arriba" Style="{StaticResource StageButton}" ToolTip="Mirar más arriba"
+                                    PreviewMouseLeftButtonDown="AlPulsarFlecha" PreviewMouseLeftButtonUp="AlSoltarFlecha" LostMouseCapture="AlPerderFlecha">
+                                <md:PackIcon Kind="ChevronUp" Width="28" Height="28" />
+                            </Button>
+                            <Button Grid.Row="1" Grid.Column="0" Tag="Izquierda" Style="{StaticResource StageButton}" ToolTip="Girar a la izquierda"
+                                    PreviewMouseLeftButtonDown="AlPulsarFlecha" PreviewMouseLeftButtonUp="AlSoltarFlecha" LostMouseCapture="AlPerderFlecha">
+                                <md:PackIcon Kind="ChevronLeft" Width="28" Height="28" />
+                            </Button>
+                            <Button Grid.Row="1" Grid.Column="2" Tag="Derecha" Style="{StaticResource StageButton}" ToolTip="Girar a la derecha"
+                                    PreviewMouseLeftButtonDown="AlPulsarFlecha" PreviewMouseLeftButtonUp="AlSoltarFlecha" LostMouseCapture="AlPerderFlecha">
+                                <md:PackIcon Kind="ChevronRight" Width="28" Height="28" />
+                            </Button>
+                            <Button Grid.Row="2" Grid.Column="1" Tag="Abajo" Style="{StaticResource StageButton}" ToolTip="Mirar más abajo"
+                                    PreviewMouseLeftButtonDown="AlPulsarFlecha" PreviewMouseLeftButtonUp="AlSoltarFlecha" LostMouseCapture="AlPerderFlecha">
+                                <md:PackIcon Kind="ChevronDown" Width="28" Height="28" />
+                            </Button>
+                            <md:PackIcon Grid.Row="1" Grid.Column="1" Kind="Cctv" Width="20" Height="20" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                         Foreground="{StaticResource StageMuted}" IsHitTestVisible="False" />
+                        </Grid>
+                    </Border>
+
+                    <!-- En pantalla completa, para salir sin teclado. -->
+                    <Button x:Name="SalirPantallaCompleta" Style="{StaticResource StageButton}" Visibility="Collapsed"
+                            HorizontalAlignment="Right" VerticalAlignment="Top" Margin="12" Background="#99171B20"
+                            Click="AlternarPantallaCompleta" ToolTip="Salir de pantalla completa (Esc)">
+                        <md:PackIcon Kind="FullscreenExit" />
+                    </Button>
+                </Grid>
+            </vlc:VideoView>
+        </DockPanel>
+    </Grid>
+</Window>

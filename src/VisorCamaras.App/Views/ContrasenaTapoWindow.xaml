@@ -1,0 +1,33 @@
+<Window x:Class="VisorCamaras.App.Views.ContrasenaTapoWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:md="http://materialdesigninxaml.net/winfx/xaml/themes"
+        Title="Cuenta Tapo"
+        Width="440" SizeToContent="Height"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize" ShowInTaskbar="False"
+        Background="{StaticResource Surface}"
+        FontFamily="{StaticResource BodyFont}"
+        TextElement.Foreground="{StaticResource Ink}">
+
+    <StackPanel Margin="24,20,24,20">
+        <DockPanel Margin="0,0,0,12">
+            <md:PackIcon Kind="EyeOff" Width="26" Height="26" Foreground="{StaticResource Brand}" VerticalAlignment="Center" Margin="0,0,10,0" />
+            <TextBlock Text="Modo privacidad" FontFamily="{StaticResource DisplayFont}" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center" />
+        </DockPanel>
+
+        <TextBlock TextWrapping="Wrap" Margin="0,0,0,14"
+                   Text="Para poner o quitar el modo privacidad desde el PC hace falta la contraseña de tu cuenta TP-Link: la misma con la que entras en la app Tapo del móvil." />
+
+        <TextBlock x:Name="Motivo" Foreground="#C62F2F" TextWrapping="Wrap" Margin="0,0,0,12" Visibility="Collapsed" />
+
+        <PasswordBox x:Name="Campo" md:HintAssist.Hint="Contraseña de la cuenta TP-Link"
+                     Style="{StaticResource MaterialDesignOutlinedRevealPasswordBox}" Margin="0,0,0,6" />
+        <TextBlock Style="{StaticResource Hint}" Margin="2,0,0,18"
+                   Text="No es la de la «cuenta de la cámara». Se guarda cifrada con tu usuario de Windows y solo se usa para hablar con la cámara dentro de casa. Ojo: varios fallos seguidos bloquean el acceso un rato." />
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button Content="Cancelar" IsCancel="True" Style="{StaticResource MaterialDesignFlatButton}" Margin="0,0,8,0" />
+            <Button Content="Aceptar" IsDefault="True" Click="AlAceptar" />
+        </StackPanel>
+    </StackPanel>
+</Window>

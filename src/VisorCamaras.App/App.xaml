@@ -1,0 +1,124 @@
+<Application x:Class="VisorCamaras.App.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:md="http://materialdesigninxaml.net/winfx/xaml/themes"
+             xmlns:views="clr-namespace:VisorCamaras.App.Views"
+             ShutdownMode="OnMainWindowClose">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <md:CustomColorTheme BaseTheme="Light" PrimaryColor="#2B5F8A" SecondaryColor="#E0A030" />
+                <ResourceDictionary Source="pack://application:,,,/MaterialDesignThemes.Wpf;component/Themes/MaterialDesign3.Defaults.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+
+            <!-- Panel claro a la izquierda y el vídeo sobre negro, que es donde mejor se ve. -->
+            <SolidColorBrush x:Key="Ink" Color="#182430" />
+            <SolidColorBrush x:Key="Muted" Color="#5F6B77" />
+            <SolidColorBrush x:Key="Ground" Color="#EEF2F5" />
+            <SolidColorBrush x:Key="Surface" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="Line" Color="#D8DFE5" />
+            <SolidColorBrush x:Key="Brand" Color="#2B5F8A" />
+            <SolidColorBrush x:Key="BrandSoft" Color="#E2EDF6" />
+            <SolidColorBrush x:Key="Stage" Color="#0E1114" />
+            <SolidColorBrush x:Key="StageBar" Color="#171B20" />
+            <SolidColorBrush x:Key="StageText" Color="#E8ECEF" />
+            <SolidColorBrush x:Key="StageMuted" Color="#9AA4AD" />
+            <SolidColorBrush x:Key="Live" Color="#E5484D" />
+            <SolidColorBrush x:Key="Warn" Color="#E0A030" />
+
+            <FontFamily x:Key="BodyFont">Segoe UI Variable Text, Segoe UI</FontFamily>
+            <FontFamily x:Key="DisplayFont">Segoe UI Variable Display, Segoe UI</FontFamily>
+
+            <BooleanToVisibilityConverter x:Key="BoolToVis" />
+            <md:BooleanToVisibilityConverter x:Key="InverseBoolToVis" TrueValue="Collapsed" FalseValue="Visible" />
+            <md:NullableToVisibilityConverter x:Key="NullToVis" />
+            <views:InvertirBool x:Key="InvertBool" />
+            <views:EsNoNulo x:Key="NullToBool" />
+
+            <!-- Botón de icono de la barra del vídeo (sobre fondo oscuro). -->
+            <Style x:Key="StageButton" TargetType="ButtonBase" BasedOn="{StaticResource MaterialDesignIconButton}">
+                <Setter Property="Foreground" Value="{StaticResource StageText}" />
+                <Setter Property="Width" Value="40" />
+                <Setter Property="Height" Value="40" />
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="md:RippleAssist.Feedback" Value="White" />
+            </Style>
+
+            <Style x:Key="StageToggle" TargetType="ToggleButton" BasedOn="{StaticResource MaterialDesignIconButton}">
+                <Style.Resources>
+                    <Style TargetType="md:PackIcon">
+                        <Setter Property="Width" Value="22" />
+                        <Setter Property="Height" Value="22" />
+                    </Style>
+                </Style.Resources>
+                <Setter Property="Foreground" Value="{StaticResource StageText}" />
+                <Setter Property="Width" Value="40" />
+                <Setter Property="Height" Value="40" />
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="md:RippleAssist.Feedback" Value="White" />
+                <!-- Encendido = círculo claro detrás (el ámbar queda solo para el modo privacidad).
+                     Plantilla propia: la de MaterialDesign no pinta el fondo. -->
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ToggleButton">
+                            <Grid>
+                                <Ellipse x:Name="Fondo" Fill="{TemplateBinding Background}" Margin="3" />
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Grid>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Fondo" Property="Fill" Value="#17E8ECEF" />
+                                </Trigger>
+                                <Trigger Property="IsChecked" Value="True">
+                                    <Setter TargetName="Fondo" Property="Fill" Value="#2EE8ECEF" />
+                                </Trigger>
+                                <Trigger Property="IsEnabled" Value="False">
+                                    <Setter Property="Opacity" Value="0.4" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <!-- Raya fina entre grupos de botones de la barra del vídeo. -->
+            <Style x:Key="StageSeparator" TargetType="Border">
+                <Setter Property="Width" Value="1" />
+                <Setter Property="Height" Value="22" />
+                <Setter Property="Margin" Value="8,0" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="Background" Value="#38424C" />
+            </Style>
+
+            <!-- Punto de estado: rojo en directo, ámbar con el modo privacidad, gris si espera. -->
+            <Style x:Key="EstadoPunto" TargetType="Ellipse">
+                <Setter Property="Width" Value="8" />
+                <Setter Property="Height" Value="8" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="Fill" Value="{StaticResource StageMuted}" />
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding EstadoTono}" Value="vivo">
+                        <Setter Property="Fill" Value="{StaticResource Live}" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding EstadoTono}" Value="privado">
+                        <Setter Property="Fill" Value="{StaticResource Warn}" />
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+
+            <Style x:Key="PanelButton" TargetType="Button" BasedOn="{StaticResource MaterialDesignIconButton}">
+                <Setter Property="Foreground" Value="{StaticResource Muted}" />
+                <Setter Property="Width" Value="36" />
+                <Setter Property="Height" Value="36" />
+                <Setter Property="Padding" Value="0" />
+            </Style>
+
+            <Style x:Key="Hint" TargetType="TextBlock">
+                <Setter Property="Foreground" Value="{StaticResource Muted}" />
+                <Setter Property="FontSize" Value="12.5" />
+                <Setter Property="TextWrapping" Value="Wrap" />
+            </Style>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

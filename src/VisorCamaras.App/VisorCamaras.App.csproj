@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>VisorCamaras</AssemblyName>
+    <RootNamespace>VisorCamaras.App</RootNamespace>
+    <Version>1.2.0</Version>
+    <ApplicationIcon>Assets/app.ico</ApplicationIcon>
+    <!-- Solo el motor de VLC para PC de 64 bits: los de 32 bits y ARM no hacen falta y ocupan ~80-90 MB cada uno. -->
+    <VlcWindowsX86Enabled>false</VlcWindowsX86Enabled>
+    <VlcWindowsArm64Enabled>false</VlcWindowsArm64Enabled>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets/app.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Partes de VLC que una cámara no usa (visualizaciones de música, grabar o retransmitir a otro
+         sitio, buscar dispositivos, scripts). Los códecs y la red se quedan todos. -->
+    <VlcWindowsX64ExcludeFiles Include="lua\%2A%2A;plugins\lua\%2A;plugins\visualization\%2A;plugins\video_splitter\%2A;plugins\stream_out\%2A;plugins\access_output\%2A;plugins\mux\%2A;plugins\services_discovery\%2A;libvlc.lib;libvlccore.lib" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\VisorCamaras.Infrastructure\VisorCamaras.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.3.2" />
+    <PackageReference Include="MaterialDesignThemes" Version="5.1.0" />
+    <PackageReference Include="LibVLCSharp" Version="3.10.2" />
+    <PackageReference Include="LibVLCSharp.WPF" Version="3.10.2" />
+    <PackageReference Include="VideoLAN.LibVLC.Windows" Version="3.0.24" />
+  </ItemGroup>
+
+</Project>
